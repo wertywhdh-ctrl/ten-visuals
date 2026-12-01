@@ -257,7 +257,7 @@ public class ClickMenuScreen extends Screen {
 		}
 
 		if (draggingNumber != null) {
-			float[] track = draggingNumber.getTrackBounds();
+			var track = draggingNumber.getTrackBounds();
 			if (track.width > 0.0F) {
 				double ratio = (mouseX - track.x) / track.width;
 				draggingNumber.setFromRatio(ratio);
