@@ -32,7 +32,7 @@ public class WeatherModule extends AbstractHudModule {
 
 	@Override
 	public HudAnchor hudAnchor() {
-		return HudAnchor.TOP_LEFT;
+		return HudAnchor.TOP_CENTER;
 	}
 
 	@Override
@@ -49,7 +49,7 @@ public class WeatherModule extends AbstractHudModule {
 
 		HudSettings settings = HudSettings.get();
 		float scale = settings.getScale();
-		float textScale = 0.78F * scale;
+		float textScale = 0.9F * scale;
 		float pad = HudRenderer.pad(scale);
 
 		World world = client.world;

@@ -36,7 +36,7 @@ public class CoordinatesPlusModule extends AbstractHudModule {
 
 	@Override
 	public HudAnchor hudAnchor() {
-		return HudAnchor.BOTTOM_LEFT;
+		return HudAnchor.LEFT;
 	}
 
 	@Override
@@ -53,7 +53,7 @@ public class CoordinatesPlusModule extends AbstractHudModule {
 
 		HudSettings settings = HudSettings.get();
 		float scale = settings.getScale();
-		float textScale = 0.78F * scale;
+		float textScale = 0.9F * scale;
 		float pad = HudRenderer.pad(scale);
 
 		ClientPlayerEntity player = client.player;

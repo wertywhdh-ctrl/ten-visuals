@@ -39,7 +39,7 @@ public class ItemSwapModule extends AbstractHudModule {
 
 	@Override
 	public HudAnchor hudAnchor() {
-		return HudAnchor.LEFT;
+		return HudAnchor.CENTER;
 	}
 
 	@Override
@@ -81,7 +81,7 @@ public class ItemSwapModule extends AbstractHudModule {
 		long now = System.currentTimeMillis();
 		HudSettings settings = HudSettings.get();
 		float scale = settings.getScale();
-		float textScale = 0.78F * scale;
+		float textScale = 0.9F * scale;
 		float pad = HudRenderer.pad(scale);
 
 		int rows = trackOffhand.get() ? 2 : 1;

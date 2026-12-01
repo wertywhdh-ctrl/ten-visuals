@@ -83,7 +83,7 @@ public class StatsModule extends AbstractHudModule {
 
 		HudSettings settings = HudSettings.get();
 		float scale = settings.getScale();
-		float textScale = 0.78F * scale;
+		float textScale = 0.9F * scale;
 		float pad = HudRenderer.pad(scale);
 
 		int rows = 0;

@@ -9,6 +9,7 @@ import dev.tenvisuals.module.modules.CrosshairModule;
 import dev.tenvisuals.module.modules.FullbrightModule;
 import dev.tenvisuals.module.modules.HitMarkerModule;
 import dev.tenvisuals.module.modules.HudEditorModule;
+import dev.tenvisuals.module.modules.ItemPhysicsModule;
 import dev.tenvisuals.module.modules.ItemSwapModule;
 import dev.tenvisuals.module.modules.KeybindsModule;
 import dev.tenvisuals.module.modules.PotionsModule;
@@ -62,6 +63,7 @@ public final class ModuleManager {
 		register(new FullbrightModule());
 		register(new TargetEspModule());
 		register(new ViewModelModule());
+		register(new ItemPhysicsModule());
 
 		// HUD cards and the HUD editor.
 		register(new WatermarkModule());

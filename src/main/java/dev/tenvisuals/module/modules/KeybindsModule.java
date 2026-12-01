@@ -105,9 +105,9 @@ public class KeybindsModule extends AbstractHudModule {
 	private static float measure(List<String[]> rows, float scale) {
 		float width = 0.0F;
 		for (String[] row : rows) {
-			float rowWidth = Render2DUtil.textWidth(row[0]) * 0.78F * scale
+			float rowWidth = Render2DUtil.textWidth(row[0]) * 0.9F * scale
 					+ 22.0F * scale
-					+ Render2DUtil.textWidth(row[1]) * 0.78F * scale;
+					+ Render2DUtil.textWidth(row[1]) * 0.9F * scale;
 			width = Math.max(width, rowWidth);
 		}
 		return width;

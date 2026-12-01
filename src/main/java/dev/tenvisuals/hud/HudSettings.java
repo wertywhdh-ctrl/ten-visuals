@@ -18,17 +18,17 @@ public final class HudSettings {
 		return INSTANCE;
 	}
 
-	/** Card background. */
-	private int background = 0xFF14151C;
+	/** Card background: solid black, no transparency. */
+	private int background = 0xFF000000;
 
 	/** Thin card outline. */
-	private int border = 0xFF1F212C;
+	private int border = 0xFF2B2B2B;
 
 	/** Titles and primary HUD text. */
 	private int text = 0xFFFFFFFF;
 
 	/** Secondary row text. */
-	private int muted = 0xFFA8AAB8;
+	private int muted = 0xFF9FA3AA;
 
 	/** Accent used for icons, badges and progress fills when the theme is not used. */
 	private int accent = 0xFF6C5CE7;
@@ -40,16 +40,16 @@ public final class HudSettings {
 	private boolean useThemeAccent = true;
 
 	/** Card opacity, 0..1. */
-	private float opacity = 0.96F;
+	private float opacity = 1.0F;
 
 	/** Global HUD scale. */
 	private float scale = 1.0F;
 
 	/** Corner radius of the cards. */
-	private float radius = 6.0F;
+	private float radius = 3.0F;
 
 	/** Whether a soft drop shadow is drawn behind the cards. */
-	private boolean shadow = true;
+	private boolean shadow = false;
 
 	/** Whether floating cards also get an accent glow behind them. */
 	private boolean glow = false;

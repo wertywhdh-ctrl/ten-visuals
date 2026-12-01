@@ -56,11 +56,11 @@ public final class HudRenderer {
 	}
 
 	public static float headerHeight(float scale) {
-		return 15.0F * scale;
+		return 17.0F * scale;
 	}
 
 	public static float rowHeight(float scale) {
-		return 11.5F * scale;
+		return 13.0F * scale;
 	}
 
 	// ------------------------------------------------------------------
@@ -95,13 +95,13 @@ public final class HudRenderer {
 							   String title, float alpha) {
 		HudSettings settings = HudSettings.get();
 		float pad = pad(scale);
-		float iconSize = 7.0F * scale;
+		float iconSize = 8.0F * scale;
 		float centerY = y + headerHeight(scale) / 2.0F;
 
 		Render2DUtil.roundedRect(context, x + pad, centerY - iconSize / 2.0F, iconSize, iconSize,
 				iconSize * 0.32F, alpha(settings.accentColor(), alpha));
 
-		float textScale = 0.8F * scale;
+		float textScale = 0.95F * scale;
 		Render2DUtil.drawText(context, title, x + pad + iconSize + 4.0F * scale,
 				centerY - Render2DUtil.fontHeight() * textScale / 2.0F + 0.5F, textScale,
 				alpha(settings.getText(), alpha));
@@ -118,7 +118,7 @@ public final class HudRenderer {
 							String left, String right, int rightColor, float alpha) {
 		HudSettings settings = HudSettings.get();
 		float pad = pad(scale);
-		float textScale = 0.78F * scale;
+		float textScale = 0.9F * scale;
 		float textY = y + (rowHeight(scale) - Render2DUtil.fontHeight() * textScale) / 2.0F + 1.0F;
 
 		Render2DUtil.drawText(context, left, x + pad, textY, textScale,

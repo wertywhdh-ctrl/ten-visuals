@@ -77,7 +77,7 @@ public class ArmorHudModule extends AbstractHudModule {
 			labels[4] = "Hand";
 		}
 
-		float textScale = 0.78F * scale;
+		float textScale = 0.9F * scale;
 		float pad = HudRenderer.pad(scale);
 
 		// Build the value strings first: the card width depends on them.
