@@ -1,0 +1,26 @@
+{
+	"schemaVersion": 1,
+	"id": "tenvisuals",
+	"version": "${version}",
+	"name": "Ten Visuals",
+	"description": "Ten Visuals - a modern black visual client for Minecraft 1.21.4 with a purple accent theme, a three tab ClickGUI, colourful module cards and floating drag-and-drop HUD cards.",
+	"authors": [
+		"Ten Visuals"
+	],
+	"license": "MIT",
+	"environment": "client",
+	"mixins": [
+		"tenvisuals.mixins.json"
+	],
+	"entrypoints": {
+		"client": [
+			"dev.tenvisuals.TenVisualsClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.4",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
