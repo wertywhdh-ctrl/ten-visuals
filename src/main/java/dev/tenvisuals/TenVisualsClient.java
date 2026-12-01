@@ -1,7 +1,7 @@
 package dev.tenvisuals;
 
 import dev.tenvisuals.config.ConfigManager;
-import dev.tenvisuals.gui.ClickGuiScreen;
+import dev.tenvisuals.gui.ClickMenuScreen;
 import dev.tenvisuals.hud.HudLayout;
 import dev.tenvisuals.hud.HudRenderer;
 import dev.tenvisuals.module.Module;
@@ -25,7 +25,7 @@ import org.lwjgl.glfw.GLFW;
  * <p>Wires up the architecture:
  * <ul>
  *   <li>{@link ModuleManager} - module registry, ticked and rendered here</li>
- *   <li>{@link ClickGuiScreen} - opened with Right Shift</li>
+ *   <li>{@link ClickMenuScreen} - opened with Right Shift</li>
  *   <li>{@link HudRenderCallback} - draws the floating HUD cards, including behind the
  *       ClickGUI so they can be dragged while the HUD editor is open</li>
  * </ul>
@@ -97,7 +97,7 @@ public class TenVisualsClient implements ClientModInitializer {
 			ThemeManager.getInstance().update();
 			HudLayout.get().beginFrame();
 
-			boolean editorOpen = client.currentScreen instanceof ClickGuiScreen;
+			boolean editorOpen = client.currentScreen instanceof ClickMenuScreen;
 
 			// Draw the cards behind the ClickGUI as well, in preview mode, so the HUD
 			// editor can be used to arrange a layout while looking at the real thing.
@@ -132,10 +132,10 @@ public class TenVisualsClient implements ClientModInitializer {
 			attackWasDown = attackDown;
 
 			while (openGuiKey.wasPressed()) {
-				if (client.currentScreen instanceof ClickGuiScreen) {
+				if (client.currentScreen instanceof ClickMenuScreen) {
 					client.setScreen(null);
 				} else {
-					client.setScreen(new ClickGuiScreen());
+					client.setScreen(new ClickMenuScreen());
 				}
 			}
 		});
