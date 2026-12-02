@@ -2,7 +2,6 @@ package dev.tenvisuals.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.BufferBuilder;
@@ -242,18 +241,10 @@ public final class Render2DUtil {
 	 * @param scale {@link #TEXT_SCALE} for body text, 1.0 for titles
 	 */
 	public static void drawText(DrawContext context, String text, float x, float y, float scale, int color) {
-		if (text == null || text.isEmpty() || ((color >>> 24) & 0xFF) == 0) {
-			return;
-		}
-
-		TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
-		MatrixStack matrices = context.getMatrices();
-
-		matrices.push();
-		matrices.translate(x, y, 0.0F);
-		matrices.scale(scale, scale, 1.0F);
-		context.drawTextWithShadow(renderer, text, 0, 0, color);
-		matrices.pop();
+		// The client uses its own bitmap font everywhere, so the vanilla text renderer
+		// is never touched. 0.95 keeps the pixel font's advance in line with the vanilla
+		// metrics that the layout code was written against.
+		PixelFont.drawText(context, text, x, y, scale * 0.95F, color);
 	}
 
 	/** Draws text centred horizontally on {@code centerX}. */

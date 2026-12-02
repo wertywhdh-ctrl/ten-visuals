@@ -1,6 +1,7 @@
 package dev.tenvisuals.hud;
 
 import dev.tenvisuals.module.Module;
+import dev.tenvisuals.render.PixelFont;
 import dev.tenvisuals.render.Render2DUtil;
 import net.minecraft.client.gui.DrawContext;
 
@@ -101,10 +102,9 @@ public final class HudRenderer {
 		Render2DUtil.roundedRect(context, x + pad, centerY - iconSize / 2.0F, iconSize, iconSize,
 				iconSize * 0.32F, alpha(settings.accentColor(), alpha));
 
-		float textScale = 0.95F * scale;
-		Render2DUtil.drawText(context, title, x + pad + iconSize + 4.0F * scale,
-				centerY - Render2DUtil.fontHeight() * textScale / 2.0F + 0.5F, textScale,
-				alpha(settings.getText(), alpha));
+		float pixel = 0.95F * scale;
+		PixelFont.drawText(context, title, x + pad + iconSize + 4.0F * scale,
+				centerY - PixelFont.height(pixel) / 2.0F, pixel, alpha(settings.getText(), alpha));
 
 		float lineY = y + headerHeight(scale) - 0.5F;
 		context.fill((int) (x + pad), (int) lineY, (int) (x + width - pad), (int) (lineY + 1.0F),
@@ -118,15 +118,14 @@ public final class HudRenderer {
 							String left, String right, int rightColor, float alpha) {
 		HudSettings settings = HudSettings.get();
 		float pad = pad(scale);
-		float textScale = 0.9F * scale;
-		float textY = y + (rowHeight(scale) - Render2DUtil.fontHeight() * textScale) / 2.0F + 1.0F;
+		float pixel = 0.9F * scale;
+		float textY = y + (rowHeight(scale) - PixelFont.height(pixel)) / 2.0F;
 
-		Render2DUtil.drawText(context, left, x + pad, textY, textScale,
+		PixelFont.drawText(context, left, x + pad, textY, pixel,
 				alpha(settings.getMuted(), alpha));
 
 		if (right != null && !right.isEmpty()) {
-			float rightWidth = Render2DUtil.textWidth(right) * textScale;
-			Render2DUtil.drawText(context, right, x + width - pad - rightWidth, textY, textScale,
+			PixelFont.drawRight(context, right, x + width - pad, textY, pixel,
 					alpha(rightColor, alpha));
 		}
 		return y + rowHeight(scale);
