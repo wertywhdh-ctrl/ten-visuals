@@ -55,7 +55,7 @@ public class ClickMenuScreen extends Screen {
 	// ------------------------------------------------------------------
 
 	/** Window background: graphite, almost opaque. */
-	private static final int WINDOW = 0xF5141418;
+	private static final int WINDOW = 0xFF141418;
 	/** Panel background. */
 	private static final int PANEL = 0xFF1C1C22;
 	/** Slightly lighter panel for hovered rows. */
@@ -343,7 +343,7 @@ public class ClickMenuScreen extends Screen {
 	/** Window plate: soft glow, graphite body, hairline border. */
 	private void renderWindow(DrawContext context, float x, float y, float w, float h, float open) {
 		Render2DUtil.glow(context, x, y, w, h, CORNER, accent(), 10, 0.32F * open);
-		Render2DUtil.roundedRect(context, x, y, w, h, CORNER, withAlpha(WINDOW, 0.97F * open));
+		Render2DUtil.roundedRect(context, x, y, w, h, CORNER, WINDOW);
 		Render2DUtil.roundedOutline(context, x, y, w, h, CORNER, 1.0F, withAlpha(BORDER, open));
 	}
 

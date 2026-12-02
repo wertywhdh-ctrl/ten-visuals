@@ -5,7 +5,6 @@ import dev.tenvisuals.module.Module;
 import dev.tenvisuals.module.settings.BooleanSetting;
 import dev.tenvisuals.module.settings.ColorSetting;
 import dev.tenvisuals.module.settings.NumberSetting;
-import dev.tenvisuals.render.Render2DUtil;
 import dev.tenvisuals.render.Render3DUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
@@ -16,51 +15,54 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
- * Target ESP - heavy, layered highlight of the entity under the crosshair.
+ * Target ESP - two switchable styles for the entity under the crosshair.
  *
- * <p>Three independent styles can run together, each with its own colour:
- * <ul>
- *   <li><b>Box</b> - a double shell plus corner brackets, so the outline reads as a
- *       solid bracket frame instead of thin hairlines</li>
- *   <li><b>Ghost</b> - three stacked translucent shells, a bright top gradient,
- *       wireframe edges and drifting ectoplasm sheets</li>
- *   <li><b>Amethyst</b> - twelve crystal shards orbiting the target at different
- *       heights plus a spinning ring of small crystals at the base</li>
- * </ul>
+ * <h2>Ghosts</h2>
+ * Three to six glowing orbs orbit the target on a spiral that climbs from its feet to
+ * its head, each one dragging a tail of shrinking, fading billboards. Every billboard is
+ * built from the camera rotation, so the glow always faces the viewer.
  *
- * <p>Rainbow mode sweeps the hue of everything at once. All geometry is emitted in
- * one pass per style after translating the matrix stack by {@code -camera.getPos()}.
+ * <h2>Amethyst</h2>
+ * Two rings of elongated crystal shards spin in opposite directions, one at the waist
+ * and one near the shoulders with an opposite tilt. Each shard is a translucent octahedron
+ * with glowing edges. While the target is being hit ({@code hurtTime > 0}) the whole ring
+ * expands and flashes.
+ *
+ * <p>Positions are interpolated with {@code getLerpedPos(delta)} and translated by the
+ * camera position, so nothing jitters between ticks. Render state is restored in a
+ * {@code finally} block, so the rest of the world and the HUD are unaffected.
  */
 public class TargetEspModule extends Module {
 
-	/** Corner bracket arm length, in blocks. */
-	private static final double BRACKET = 0.22D;
+	private final BooleanSetting ghosts =
+			register(new BooleanSetting("Ghosts", "Orbiting souls with trails", true));
+	private final BooleanSetting amethyst =
+			register(new BooleanSetting("Amethyst", "Two spinning crystal rings", true));
 
-	private final BooleanSetting boxStyle =
-			register(new BooleanSetting("Box", "Double shell with corner brackets", true));
-	private final BooleanSetting ghostStyle =
-			register(new BooleanSetting("Ghost", "Layered translucent shells", true));
-	private final BooleanSetting amethystStyle =
-			register(new BooleanSetting("Amethyst", "Orbiting crystal shards", true));
-	private final BooleanSetting brackets =
-			register(new BooleanSetting("Brackets", "Corner brackets on the box", true));
+	private final NumberSetting ghostCount =
+			register(new NumberSetting("Ghosts count", "How many orbs orbit the target", 4.0D, 3.0D, 6.0D, 1.0D));
+	private final NumberSetting trail =
+			register(new NumberSetting("Trail", "Tail segments per orb", 6.0D, 0.0D, 10.0D, 1.0D));
+	private final NumberSetting shards =
+			register(new NumberSetting("Shards", "Crystals per ring", 6.0D, 3.0D, 10.0D, 1.0D));
+
 	private final BooleanSetting rainbow =
 			register(new BooleanSetting("Rainbow", "Cycle the colours over time", false));
 
-	private final ColorSetting boxColor =
-			register(new ColorSetting("Box color", "Colour of the box shell", 0xFF6C5CE7));
 	private final ColorSetting ghostColor =
-			register(new ColorSetting("Ghost color", "Colour of the shells", 0xCC4D8DFF));
+			register(new ColorSetting("Ghost color", "Colour of the orbs", 0xFF9BE7FF));
 	private final ColorSetting amethystColor =
-			register(new ColorSetting("Amethyst color", "Colour of the shards", 0xFFB388FF));
+			register(new ColorSetting("Amethyst color", "Colour of the crystals", 0xFFB388FF));
 
 	private final NumberSetting intensity =
 			register(new NumberSetting("Intensity", "Overall brightness", 1.0D, 0.3D, 2.0D, 0.1D));
 
 	public TargetEspModule() {
-		super("Target ESP", "Heavy layered highlight of the crosshair target", Category.VISUALS);
+		super("Target ESP", "Ghosts or amethyst rings around the target", Category.VISUALS);
 	}
 
 	@Override
@@ -75,27 +77,39 @@ public class TargetEspModule extends Module {
 			return;
 		}
 
-		MatrixStack matrices = context.matrixStack();
+		float delta = context.tickCounter().getTickDelta(false);
 		Vec3d camera = context.camera().getPos();
+		Vec3d center = target.getLerpedPos(delta);
 		Box box = target.getBoundingBox();
 
+		float time = (System.currentTimeMillis() % 1_000_000L) / 1000.0F;
+		float power = (float) intensity.get();
+		float flash = target.hurtTime > 0
+				? Math.min(1.0F, target.hurtTime / 6.0F)
+				: 0.0F;
+
+		Quaternionf cameraRotation = new Quaternionf(context.camera().getRotation());
+		Vector3f right = new Vector3f(1.0F, 0.0F, 0.0F).rotate(cameraRotation);
+		Vector3f up = new Vector3f(0.0F, 1.0F, 0.0F).rotate(cameraRotation);
+
+		double height = Math.max(0.6, box.maxY - box.minY);
+		double bottom = box.minY;
+		double radius = Math.max(0.55, (box.maxX - box.minX) * 0.75);
+
+		MatrixStack matrices = context.matrixStack();
 		matrices.push();
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f matrix = matrices.peek().getPositionMatrix();
 
-		float time = (System.currentTimeMillis() % 1_000_000L) / 1000.0F;
-		float power = (float) intensity.get();
-
 		Render3DUtil.setup();
 		try {
-			if (boxStyle.get()) {
-				drawBox(matrix, box, time, colour(boxColor.get(), time), power);
+			if (ghosts.get()) {
+				drawGhosts(matrix, center, bottom, height, radius, time, delta,
+						right, up, colour(ghostColor.get(), time), power);
 			}
-			if (ghostStyle.get()) {
-				drawGhost(matrix, box, time, colour(ghostColor.get(), time), power);
-			}
-			if (amethystStyle.get()) {
-				drawAmethyst(matrix, box, time, colour(amethystColor.get(), time), power);
+			if (amethyst.get()) {
+				drawAmethyst(matrix, center, bottom, height, radius, time,
+						shards.getInt(), colour(amethystColor.get(), time), power, flash);
 			}
 		} finally {
 			Render3DUtil.restore();
@@ -105,226 +119,191 @@ public class TargetEspModule extends Module {
 	}
 
 	// ------------------------------------------------------------------
-	// Box: double shell + corner brackets
+	// Ghosts: orbs on a spiral with fading tails
 	// ------------------------------------------------------------------
 
-	private void drawBox(Matrix4f matrix, Box box, float time, int baseColor, float power) {
-		float pulse = 0.75F + 0.25F * (float) Math.sin(time * 3.0F);
-
-		BufferBuilder buffer = Render3DUtil.begin(VertexFormat.DrawMode.LINES);
-
-		// Outer shell, slightly expanded, dimmer.
-		int outer = multiplyAlpha(baseColor, 0.45F * pulse * power);
-		edges(buffer, matrix, expand(box, 0.03D), outer);
-
-		// Inner shell, on the hitbox itself, brighter.
-		int inner = multiplyAlpha(baseColor, 0.95F * power);
-		edges(buffer, matrix, box, inner);
-
-		if (brackets.get()) {
-			// Corner brackets on the expanded shell: three arms per corner.
-			int arm = multiplyAlpha(baseColor, pulse * power);
-			bracketArms(buffer, matrix, expand(box, 0.03D), arm);
-		}
-
-		Render3DUtil.draw(buffer);
-	}
-
-	/** All twelve edges of a box. */
-	private static void edges(BufferBuilder buffer, Matrix4f matrix, Box b, int color) {
-		edge(buffer, matrix, b.minX, b.minY, b.minZ, b.maxX, b.minY, b.minZ, color);
-		edge(buffer, matrix, b.maxX, b.minY, b.minZ, b.maxX, b.minY, b.maxZ, color);
-		edge(buffer, matrix, b.maxX, b.minY, b.maxZ, b.minX, b.minY, b.maxZ, color);
-		edge(buffer, matrix, b.minX, b.minY, b.maxZ, b.minX, b.minY, b.minZ, color);
-
-		edge(buffer, matrix, b.minX, b.maxY, b.minZ, b.maxX, b.maxY, b.minZ, color);
-		edge(buffer, matrix, b.maxX, b.maxY, b.minZ, b.maxX, b.maxY, b.maxZ, color);
-		edge(buffer, matrix, b.maxX, b.maxY, b.maxZ, b.minX, b.maxY, b.maxZ, color);
-		edge(buffer, matrix, b.minX, b.maxY, b.maxZ, b.minX, b.maxY, b.minZ, color);
-
-		edge(buffer, matrix, b.minX, b.minY, b.minZ, b.minX, b.maxY, b.minZ, color);
-		edge(buffer, matrix, b.maxX, b.minY, b.minZ, b.maxX, b.maxY, b.minZ, color);
-		edge(buffer, matrix, b.maxX, b.minY, b.maxZ, b.maxX, b.maxY, b.maxZ, color);
-		edge(buffer, matrix, b.minX, b.minY, b.maxZ, b.minX, b.maxY, b.maxZ, color);
-	}
-
-	/** Three short arms at every corner, which makes the frame read as brackets. */
-	private static void bracketArms(BufferBuilder buffer, Matrix4f matrix, Box b, int color) {
-		double[] xs = {b.minX, b.maxX};
-		double[] ys = {b.minY, b.maxY};
-		double[] zs = {b.minZ, b.maxZ};
-
-		for (double x : xs) {
-			for (double y : ys) {
-				for (double z : zs) {
-					double dx = x == b.minX ? BRACKET : -BRACKET;
-					double dy = y == b.minY ? BRACKET : -BRACKET;
-					double dz = z == b.minZ ? BRACKET : -BRACKET;
-
-					edge(buffer, matrix, x, y, z, x + dx, y, z, color);
-					edge(buffer, matrix, x, y, z, x, y + dy, z, color);
-					edge(buffer, matrix, x, y, z, x, y, z + dz, color);
-				}
-			}
-		}
-	}
-
-	// ------------------------------------------------------------------
-	// Ghost: three shells + gradient + wireframe + ectoplasm
-	// ------------------------------------------------------------------
-
-	private static void drawGhost(Matrix4f matrix, Box box, float time, int baseColor, float power) {
-		float pulse = 0.7F + 0.3F * (float) Math.sin(time * 2.2F + 1.1F);
-
-		BufferBuilder buffer = Render3DUtil.begin(VertexFormat.DrawMode.QUADS);
-
-		// Three nested shells: the further out, the fainter.
-		shell(buffer, matrix, expand(box, 0.02D), multiplyAlpha(baseColor, 0.62F * pulse * power));
-		shell(buffer, matrix, expand(box, 0.10D), multiplyAlpha(baseColor, 0.30F * pulse * power));
-		shell(buffer, matrix, expand(box, 0.20D), multiplyAlpha(baseColor, 0.13F * pulse * power));
-
-		// Ectoplasm: thin sheets drifting upwards around the target.
-		for (int i = 0; i < 6; i++) {
-			double angle = time * 0.8 + i * (Math.PI / 3.0);
-			double radius = 0.35 + 0.12 * Math.sin(time * 1.3 + i);
-			double cx = (box.minX + box.maxX) / 2.0 + Math.cos(angle) * radius;
-			double cz = (box.minZ + box.maxZ) / 2.0 + Math.sin(angle) * radius;
-			double base = box.minY + ((time * 0.35 + i * 0.17) % 1.0) * (box.maxY - box.minY);
-			double w = 0.09;
-			double h = 0.16;
-			int sheet = multiplyAlpha(baseColor, 0.35F * power);
-
-			quad(buffer, matrix, cx - w, base, cz, cx + w, base, cz,
-					cx + w, base + h, cz, cx - w, base + h, cz, sheet);
-			quad(buffer, matrix, cx, base, cz - w, cx, base, cz + w,
-					cx, base + h, cz + w, cx, base + h, cz - w, sheet);
-		}
-
-		Render3DUtil.draw(buffer);
-
-		// Wireframe on the middle shell keeps the silhouette readable.
-		BufferBuilder wire = Render3DUtil.begin(VertexFormat.DrawMode.LINES);
-		edges(wire, matrix, expand(box, 0.10D), multiplyAlpha(baseColor, 0.55F * power));
-		Render3DUtil.draw(wire);
-	}
-
-	/** Six faces of a box with a brighter top, so the shell has a gradient. */
-	private static void shell(BufferBuilder buffer, Matrix4f matrix, Box b, int color) {
-		int top = multiplyAlpha(color, 1.35F);
-		int side = color;
-		int bottom = multiplyAlpha(color, 0.6F);
-
-		quad(buffer, matrix, b.minX, b.minY, b.minZ, b.maxX, b.minY, b.minZ,
-				b.maxX, b.maxY, b.minZ, b.minX, b.maxY, b.minZ, side);
-		quad(buffer, matrix, b.maxX, b.minY, b.maxZ, b.minX, b.minY, b.maxZ,
-				b.minX, b.maxY, b.maxZ, b.maxX, b.maxY, b.maxZ, side);
-		quad(buffer, matrix, b.minX, b.minY, b.maxZ, b.minX, b.minY, b.minZ,
-				b.minX, b.maxY, b.minZ, b.minX, b.maxY, b.maxZ, side);
-		quad(buffer, matrix, b.maxX, b.minY, b.minZ, b.maxX, b.minY, b.maxZ,
-				b.maxX, b.maxY, b.maxZ, b.maxX, b.maxY, b.minZ, side);
-		quad(buffer, matrix, b.minX, b.maxY, b.minZ, b.maxX, b.maxY, b.minZ,
-				b.maxX, b.maxY, b.maxZ, b.minX, b.maxY, b.maxZ, top);
-		quad(buffer, matrix, b.minX, b.minY, b.maxZ, b.maxX, b.minY, b.maxZ,
-				b.maxX, b.minY, b.minZ, b.minX, b.minY, b.minZ, bottom);
-	}
-
-	// ------------------------------------------------------------------
-	// Amethyst: twelve shards + spinning base ring
-	// ------------------------------------------------------------------
-
-	private static void drawAmethyst(Matrix4f matrix, Box box, float time, int baseColor, float power) {
-		double centerX = (box.minX + box.maxX) / 2.0;
-		double centerZ = (box.minZ + box.maxZ) / 2.0;
-		double radius = Math.max(0.5, (box.maxX - box.minX) * 0.85);
-		double bottom = box.minY;
-		double height = box.maxY - box.minY;
+	private void drawGhosts(Matrix4f matrix, Vec3d center, double bottom, double height,
+							double radius, float time, float delta, Vector3f right, Vector3f up,
+							int baseColor, float power) {
+		int count = ghostCount.getInt();
+		int tail = trail.getInt();
 
 		BufferBuilder buffer = Render3DUtil.begin(VertexFormat.DrawMode.TRIANGLES);
 
-		// Twelve shards orbiting at different heights and sizes.
-		for (int i = 0; i < 12; i++) {
-			double angle = time * 0.85 + i * (Math.PI / 6.0);
-			double orbit = radius * (0.85 + 0.15 * Math.sin(time * 0.9 + i));
-			double x = centerX + Math.cos(angle) * orbit;
-			double z = centerZ + Math.sin(angle) * orbit;
-			double y = bottom + 0.08 + Math.abs(Math.sin(time * 1.4 + i * 0.7)) * (height * 0.75);
-			double shardHeight = 0.22 + 0.16 * Math.abs(Math.sin(time * 1.1 + i));
-			float half = (float) (0.045 + 0.02 * Math.sin(i * 1.7));
+		for (int i = 0; i < count; i++) {
+			double phase = time * 1.15 + i * (Math.PI * 2.0 / count);
 
-			int bright = multiplyAlpha(baseColor, (0.75F + 0.25F * (float) Math.sin(time * 2.0F + i)) * power);
+			// Tail first, so the bright head is drawn last.
+			for (int t = tail; t >= 1; t--) {
+				double behind = phase - t * 0.10;
+				double x = center.x + Math.cos(behind) * radius;
+				double z = center.z + Math.sin(behind) * radius;
+				double y = bottom + 0.25 + (Math.sin(behind * 0.6 + i) * 0.5 + 0.5) * height;
 
-			triangle(buffer, matrix, x - half, y, z, x + half, y, z, x, y + shardHeight, z, bright);
-			// A second, rotated blade gives each shard volume.
-			triangle(buffer, matrix, x, y, z - half, x, y, z + half,
-					x, y + shardHeight, z, multiplyAlpha(bright, 0.7F));
-		}
+				float shrink = 1.0F - (t / (float) (tail + 1));
+				float size = 0.075F * shrink;
+				int color = multiplyAlpha(baseColor, 0.5F * shrink * power);
+				billboard(buffer, matrix, x, y, z, size, right, up, color, color);
+			}
 
-		// Base ring of small crystals, spinning the other way.
-		for (int i = 0; i < 12; i++) {
-			double angle = -time * 1.35 + i * (Math.PI / 6.0);
-			double x = centerX + Math.cos(angle) * (radius * 0.55);
-			double z = centerZ + Math.sin(angle) * (radius * 0.55);
-			double y = bottom + 0.03;
-			float half = 0.03F;
-			int dim = multiplyAlpha(baseColor, 0.5F * power);
+			// Head.
+			double x = center.x + Math.cos(phase) * radius;
+			double z = center.z + Math.sin(phase) * radius;
+			double y = bottom + 0.25 + (Math.sin(phase * 0.6 + i) * 0.5 + 0.5) * height;
+			float pulse = 0.85F + 0.15F * (float) Math.sin(time * 4.0F + i);
 
-			triangle(buffer, matrix, x - half, y, z, x + half, y, z, x, y + 0.14, z, dim);
+			int core = multiplyAlpha(baseColor, 1.0F * pulse * power);
+			int halo = multiplyAlpha(baseColor, 0.35F * power);
+
+			// Soft halo, then a bright core.
+			billboard(buffer, matrix, x, y, z, 0.16F * pulse, right, up, halo, withAlpha(halo, 0.0F));
+			billboard(buffer, matrix, x, y, z, 0.045F * pulse, right, up, core, withAlpha(core, 0.0F));
 		}
 
 		Render3DUtil.draw(buffer);
 	}
 
+	/** One camera-facing quad, bright in the middle and transparent at the rim. */
+	private static void billboard(BufferBuilder buffer, Matrix4f matrix,
+								  double x, double y, double z, float size,
+								  Vector3f right, Vector3f up,
+								  int centerColor, int edgeColor) {
+		float rx = right.x * size;
+		float ry = right.y * size;
+		float rz = right.z * size;
+		float ux = up.x * size;
+		float uy = up.y * size;
+		float uz = up.z * size;
+
+		// Triangle fan: centre, then the four corners.
+		Render3DUtil.vertex(buffer, matrix, x, y, z, centerColor);
+
+		Render3DUtil.vertex(buffer, matrix, x - rx - ux, y - ry - uy, z - rz - uz, edgeColor);
+		Render3DUtil.vertex(buffer, matrix, x + rx - ux, y + ry - uy, z + rz - uz, edgeColor);
+		Render3DUtil.vertex(buffer, matrix, x, y, z, centerColor);
+
+		Render3DUtil.vertex(buffer, matrix, x + rx - ux, y + ry - uy, z + rz - uz, edgeColor);
+		Render3DUtil.vertex(buffer, matrix, x + rx + ux, y + ry + uy, z + rz + uz, edgeColor);
+		Render3DUtil.vertex(buffer, matrix, x, y, z, centerColor);
+
+		Render3DUtil.vertex(buffer, matrix, x + rx + ux, y + ry + uy, z + rz + uz, edgeColor);
+		Render3DUtil.vertex(buffer, matrix, x - rx + ux, y - ry + uy, z - rz + uz, edgeColor);
+		Render3DUtil.vertex(buffer, matrix, x, y, z, centerColor);
+
+		Render3DUtil.vertex(buffer, matrix, x - rx + ux, y - ry + uy, z - rz + uz, edgeColor);
+		Render3DUtil.vertex(buffer, matrix, x - rx - ux, y - ry - uy, z - rz - uz, edgeColor);
+		Render3DUtil.vertex(buffer, matrix, x, y, z, centerColor);
+	}
+
 	// ------------------------------------------------------------------
-	// Primitives and helpers
+	// Amethyst: two rings of octahedral shards
 	// ------------------------------------------------------------------
 
-	private static void edge(BufferBuilder buffer, Matrix4f matrix,
-							 double x0, double y0, double z0,
-							 double x1, double y1, double z1, int color) {
-		Render3DUtil.vertex(buffer, matrix, x0, y0, z0, color);
-		Render3DUtil.vertex(buffer, matrix, x1, y1, z1, color);
+	private static void drawAmethyst(Matrix4f matrix, Vec3d center, double bottom, double height,
+									 double radius, float time, int count, int baseColor, float power,
+									 float flash) {
+		float scale = 1.0F + flash * 0.35F;
+		float brightness = 1.0F + flash * 0.8F;
+
+		BufferBuilder fill = Render3DUtil.begin(VertexFormat.DrawMode.TRIANGLES);
+		BufferBuilder edges = Render3DUtil.begin(VertexFormat.DrawMode.LINES);
+
+		// Lower ring: waist height, spinning one way.
+		ring(fill, edges, matrix, center, bottom + height * 0.45, radius,
+				count, time * 1.1F, 0.0F, scale, baseColor, power * brightness);
+
+		// Upper ring: near the shoulders, spinning the other way, tilted.
+		ring(fill, edges, matrix, center, bottom + height * 0.85, radius * 0.78,
+				Math.max(3, count - 1), -time * 1.45F, 0.55F, scale * 0.85F,
+				baseColor, power * brightness * 0.9F);
+
+		Render3DUtil.draw(fill);
+		Render3DUtil.draw(edges);
 	}
 
-	private static void quad(BufferBuilder buffer, Matrix4f matrix,
-							 double ax, double ay, double az,
-							 double bx, double by, double bz,
-							 double cx, double cy, double cz,
-							 double dx, double dy, double dz, int color) {
-		Render3DUtil.vertex(buffer, matrix, ax, ay, az, color);
-		Render3DUtil.vertex(buffer, matrix, bx, by, bz, color);
-		Render3DUtil.vertex(buffer, matrix, cx, cy, cz, color);
-		Render3DUtil.vertex(buffer, matrix, dx, dy, dz, color);
+	private static void ring(BufferBuilder fill, BufferBuilder edges, Matrix4f matrix,
+							 Vec3d center, double y, double radius,
+							 int count, float rotation, float tilt,
+							 float scale, int baseColor, float power) {
+		for (int i = 0; i < count; i++) {
+			double angle = rotation + i * (Math.PI * 2.0 / count);
+			double x = center.x + Math.cos(angle) * radius;
+			double z = center.z + Math.sin(angle) * radius;
+			double yy = y + Math.sin(angle * 2.0 + tilt) * radius * 0.18;
+
+			crystal(fill, edges, matrix, x, yy, z, angle, scale, baseColor, power);
+		}
 	}
 
-	private static void triangle(BufferBuilder buffer, Matrix4f matrix,
-								 double ax, double ay, double az,
-								 double bx, double by, double bz,
-								 double cx, double cy, double cz, int color) {
-		Render3DUtil.vertex(buffer, matrix, ax, ay, az, color);
-		Render3DUtil.vertex(buffer, matrix, bx, by, bz, color);
-		Render3DUtil.vertex(buffer, matrix, cx, cy, cz, color);
+	/** One translucent octahedron with glowing edges. */
+	private static void crystal(BufferBuilder fill, BufferBuilder edges, Matrix4f matrix,
+								double x, double y, double z, double angle,
+								float scale, int baseColor, float power) {
+		float width = 0.10F * scale;
+		float half = 0.20F * scale;
+		float tip = 0.34F * scale;
+
+		// Four equator vertices, rotated so the shard points along its radius.
+
+		double[] eqX = new double[4];
+		double[] eqZ = new double[4];
+		for (int i = 0; i < 4; i++) {
+			double a = angle + i * (Math.PI / 2.0);
+			eqX[i] = x + Math.cos(a) * width;
+			eqZ[i] = z + Math.sin(a) * width;
+		}
+
+		double topY = y + tip;
+		double bottomY = y - half;
+
+		int topColor = multiplyAlpha(baseColor, 0.55F * power);
+		int bottomColor = multiplyAlpha(baseColor, 0.25F * power);
+		int glowEdge = multiplyAlpha(baseColor, 1.0F * power);
+
+		// Eight faces: two fans, one to the top apex and one to the bottom apex.
+		for (int i = 0; i < 4; i++) {
+			int next = (i + 1) % 4;
+
+			Render3DUtil.vertex(fill, matrix, x, topY, z, topColor);
+			Render3DUtil.vertex(fill, matrix, eqX[i], y, eqZ[i], topColor);
+			Render3DUtil.vertex(fill, matrix, eqX[next], y, eqZ[next], topColor);
+
+			Render3DUtil.vertex(fill, matrix, x, bottomY, z, bottomColor);
+			Render3DUtil.vertex(fill, matrix, eqX[next], y, eqZ[next], bottomColor);
+			Render3DUtil.vertex(fill, matrix, eqX[i], y, eqZ[i], bottomColor);
+
+			// Glowing edges: apex to equator on both cones.
+			Render3DUtil.vertex(edges, matrix, x, topY, z, glowEdge);
+			Render3DUtil.vertex(edges, matrix, eqX[i], y, eqZ[i], glowEdge);
+
+			Render3DUtil.vertex(edges, matrix, x, bottomY, z, glowEdge);
+			Render3DUtil.vertex(edges, matrix, eqX[i], y, eqZ[i], glowEdge);
+
+			// Equator ring.
+			Render3DUtil.vertex(edges, matrix, eqX[i], y, eqZ[i], glowEdge);
+			Render3DUtil.vertex(edges, matrix, eqX[next], y, eqZ[next], glowEdge);
+		}
 	}
 
-	/** Builds a box grown by {@code amount} on every axis. */
-	private static Box expand(Box box, double amount) {
-		return new Box(
-				box.minX - amount, box.minY - amount, box.minZ - amount,
-				box.maxX + amount, box.maxY + amount, box.maxZ + amount);
-	}
+	// ------------------------------------------------------------------
+	// Helpers
+	// ------------------------------------------------------------------
 
-	/** Scales the alpha channel of a packed ARGB colour. */
 	private static int multiplyAlpha(int color, float factor) {
 		int alpha = (int) (((color >>> 24) & 0xFF) * Math.max(0.0F, Math.min(1.0F, factor)));
 		return (alpha << 24) | (color & 0x00FFFFFF);
 	}
 
-	/** Applies the rainbow sweep when it is enabled. */
+	private static int withAlpha(int color, float factor) {
+		return multiplyAlpha(color, factor);
+	}
+
 	private int colour(int base, float time) {
 		if (!rainbow.get()) {
 			return base;
 		}
 		int hue = (int) ((time * 90.0F) % 360.0F);
-		int rgb = java.awt.Color.HSBtoRGB(hue / 360.0F, 0.75F, 1.0F);
+		int rgb = java.awt.Color.HSBtoRGB(hue / 360.0F, 0.72F, 1.0F);
 		return (base & 0xFF000000) | (rgb & 0x00FFFFFF);
 	}
 }

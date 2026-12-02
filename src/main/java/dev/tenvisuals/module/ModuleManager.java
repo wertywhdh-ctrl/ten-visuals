@@ -2,9 +2,12 @@ package dev.tenvisuals.module;
 
 import dev.tenvisuals.module.modules.ArmorHudModule;
 import dev.tenvisuals.module.modules.ArrayListModule;
+import dev.tenvisuals.module.modules.BiomeNotificationModule;
 import dev.tenvisuals.module.modules.CooldownsModule;
 import dev.tenvisuals.module.modules.CoordinatesModule;
+import dev.tenvisuals.module.modules.DamageNumbersModule;
 import dev.tenvisuals.module.modules.CoordinatesPlusModule;
+import dev.tenvisuals.module.modules.ElytraPitchModule;
 import dev.tenvisuals.module.modules.CrosshairModule;
 import dev.tenvisuals.module.modules.FullbrightModule;
 import dev.tenvisuals.module.modules.HitMarkerModule;
@@ -12,10 +15,13 @@ import dev.tenvisuals.module.modules.HudEditorModule;
 import dev.tenvisuals.module.modules.ItemPhysicsModule;
 import dev.tenvisuals.module.modules.ItemSwapModule;
 import dev.tenvisuals.module.modules.KeybindsModule;
+import dev.tenvisuals.module.modules.ParticlesModule;
 import dev.tenvisuals.module.modules.PotionsModule;
+import dev.tenvisuals.module.modules.SpeedLinesModule;
 import dev.tenvisuals.module.modules.StatsModule;
 import dev.tenvisuals.module.modules.TargetEspModule;
 import dev.tenvisuals.module.modules.TargetHUDModule;
+import dev.tenvisuals.module.modules.TrajectoryModule;
 import dev.tenvisuals.module.modules.ThemeModule;
 import dev.tenvisuals.module.modules.ViewModelModule;
 import dev.tenvisuals.module.modules.WatermarkModule;
@@ -64,6 +70,10 @@ public final class ModuleManager {
 		register(new TargetEspModule());
 		register(new ViewModelModule());
 		register(new ItemPhysicsModule());
+		register(new ParticlesModule());
+		register(new SpeedLinesModule());
+		register(new DamageNumbersModule());
+		register(new TrajectoryModule());
 
 		// HUD cards and the HUD editor.
 		register(new WatermarkModule());
@@ -77,6 +87,8 @@ public final class ModuleManager {
 		register(new StatsModule());
 		register(new ItemSwapModule());
 		register(new WeatherModule());
+		register(new BiomeNotificationModule());
+		register(new ElytraPitchModule());
 		register(new HudEditorModule());
 
 		// Utilities.

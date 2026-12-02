@@ -30,6 +30,12 @@ public class TargetHUDModule extends AbstractHudModule {
 			register(new BooleanSetting("Players only", "Ignore non-player entities", false));
 	private final NumberSetting cardWidth =
 			register(new NumberSetting("Width", "Card width in pixels", 132.0D, 100.0D, 220.0D, 2.0D));
+	private final BooleanSetting showArmor =
+			register(new BooleanSetting("Armor", "Show the target's armour value", true));
+	private final BooleanSetting hurtFlash =
+			register(new BooleanSetting("Hurt flash", "Flash the card when the target is hit", true));
+	private final BooleanSetting showAbsorption =
+			register(new BooleanSetting("Absorption", "Show absorption hearts", true));
 
 	/** Smoothed HP ratio so the bar drains instead of snapping. */
 	private float displayedHealth = 1.0F;
@@ -91,6 +97,13 @@ public class TargetHUDModule extends AbstractHudModule {
 
 		HudRenderer.card(context, x, y, width, height, radius, alpha);
 
+		// Hurt flash: a red ring that fades out over the hurt animation.
+		if (hurtFlash.get() && target != null && target.hurtTime > 0) {
+			float intensity = Math.min(1.0F, target.hurtTime / 8.0F);
+			Render2DUtil.roundedOutline(context, x, y, width, height, radius, 1.5F,
+					Render2DUtil.setAlpha(0xFFFF4D4D, (int) (210.0F * intensity * alpha)));
+		}
+
 		float pad = HudRenderer.pad(scale);
 		float avatar = 24.0F * scale;
 		float avatarX = x + pad;
@@ -135,9 +148,20 @@ public class TargetHUDModule extends AbstractHudModule {
 		HudRenderer.hpBar(context, x + pad, barY, barWidth, 4.0F * scale, displayedHealth, alpha);
 
 		if (showHealth.get()) {
-			String healthText = String.format(java.util.Locale.ROOT, "%.1f", health);
-			Render2DUtil.drawText(context, healthText, textX, barY - 10.0F * scale, 0.72F * scale,
-					HudRenderer.alpha(settings.getMuted(), alpha));
+			StringBuilder label = new StringBuilder(
+					String.format(java.util.Locale.ROOT, "%.1f / %.0f", health, maxHealth));
+			if (showAbsorption.get() && target != null && target.getAbsorptionAmount() > 0.0F) {
+				label.append(String.format(java.util.Locale.ROOT, " (+%.0f)", target.getAbsorptionAmount()));
+			}
+			Render2DUtil.drawText(context, label.toString(), textX, barY - 10.0F * scale,
+					0.72F * scale, HudRenderer.alpha(settings.getMuted(), alpha));
+		}
+
+		// Armour value, right aligned on the same line as the health readout.
+		if (showArmor.get() && target != null) {
+			Render2DUtil.drawTextRight(context, "ARM " + target.getArmor(), x + width - pad,
+					barY - 10.0F * scale, 0.72F * scale,
+					HudRenderer.alpha(settings.getAccentTwo(), alpha));
 		}
 	}
 
